@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Серійні коди</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; touch-action: pan-y; overflow-x: hidden; }
+  #box, #history, #notes, #shade, #drawer { touch-action: pan-y; }
+  body { display: flex; flex-direction: column; font: 16px system-ui, sans-serif; background: #eef0f8; color: #1e1b4b; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, #4338ca, #7c3aed); border-radius: 0 0 22px 22px; box-shadow: 0 6px 18px rgba(67,56,202,.28); }
+  h1 { margin: 0; color: #fff; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+  #menu { padding: 6px 12px; font-size: 22px; line-height: 1; background: rgba(255,255,255,.18); box-shadow: none; }
+  #shade { position: fixed; inset: 0; z-index: 10; background: rgba(15,12,50,.45); opacity: 0; visibility: hidden; transition: .25s; }
+  #drawer { position: fixed; top: 0; bottom: 0; left: 0; z-index: 11; width: 66%; max-width: 300px; display: flex; flex-direction: column; gap: 6px; padding: 0 10px; background: #fff; border-radius: 0 22px 22px 0; box-shadow: 8px 0 24px rgba(30,27,75,.25); transform: translateX(-110%); transition: transform .25s; }
+  .open #drawer { transform: none; }
+  .open #shade { opacity: 1; visibility: visible; }
+  #drawer h2 { margin: 0 -10px 8px; padding: 26px 18px 18px; font-size: 19px; color: #fff; background: linear-gradient(135deg, #4338ca, #7c3aed); border-radius: 0 22px 0 0; }
+  #drawer button { text-align: left; padding: 14px; color: #1e1b4b; background: transparent; box-shadow: none; }
+  #drawer button.active { color: #4338ca; background: #e0e7ff; }
+  h1 i { width: 30px; height: 22px; border-radius: 4px; border: 4px solid #fff; background: repeating-linear-gradient(90deg, #312e81 0 2px, #fff 2px 4px, #312e81 4px 5px, #fff 5px 8px); }
+
+  button { padding: 12px; font: bold 16px system-ui, sans-serif; border: 0; border-radius: 12px; color: #fff; background: linear-gradient(135deg, #4f46e5, #7c3aed); box-shadow: 0 4px 12px rgba(79,70,229,.3); transition: transform .08s; }
+  button:active { transform: scale(.97); }
+  button.second { background: linear-gradient(135deg, #059669, #10b981); box-shadow: 0 4px 12px rgba(5,150,105,.28); }
+  button:disabled { background: #c7c9d9; box-shadow: none; }
+
+  label { display: block; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: .04em; color: #6366f1; margin: 0 0 4px 2px; }
+  input, textarea { width: 100%; padding: 10px 12px; font-size: 17px; color: inherit; border: 2px solid transparent; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgba(30,27,75,.08); outline: none; }
+  input:focus, textarea:focus { border-color: #6366f1; }
+  input::placeholder, textarea::placeholder { color: #a5a8bd; }
+  textarea { height: 100px; resize: none; font-family: monospace; display: block; }
+  .page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; }
+  .page[hidden] { display: none; }
+  #error { color: #be123c; background: #ffe4e6; padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+  #error:empty { display: none; }
+  #box { flex: 1; min-height: 100px; overflow: auto; background: #fff; border-radius: 14px; box-shadow: 0 2px 8px rgba(30,27,75,.08); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 6px 12px; text-align: left; }
+  th { position: sticky; top: 0; background: #e0e7ff; color: #4338ca; font-size: 12px; text-transform: uppercase; }
+  tbody tr:nth-child(even) { background: #f6f7fd; }
+  tbody tr:active { background: #ddd6fe; }
+  td:first-child, th:first-child { width: 64px; }
+  td:first-child { color: #9396b0; font-size: 13px; }
+  td:last-child { font-family: monospace; font-size: 15px; font-weight: bold; user-select: text; word-break: break-all; }
+  #count { align-self: center; text-align: center; font-size: 14px; font-weight: bold; color: #4338ca; background: #e0e7ff; padding: 5px 16px; border-radius: 20px; }
+  #history, #notes { flex: 1; overflow: auto; }
+  #noteText { flex: 1; height: auto; min-height: 80px; }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; padding: 12px 6px; font-size: 15px; }
+  .row button.soft { color: #4338ca; background: #e0e7ff; box-shadow: none; }
+  .row button.danger { color: #be123c; background: #ffe4e6; box-shadow: none; }
+  .item { background: #fff; border-radius: 14px; border-left: 5px solid #6366f1; box-shadow: 0 2px 8px rgba(30,27,75,.08); padding: 10px 12px; margin-bottom: 10px; }
+  .item:active { background: #ede9fe; }
+  .item b { display: block; color: #4338ca; }
+  .item div { font-family: monospace; font-size: 14px; margin: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item small { color: #8b8ea8; }
+  .empty { text-align: center; color: #8b8ea8; padding: 40px; }
+  #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #1e1b4b; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; white-space: nowrap; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.on { opacity: .96; }
+  #keypad { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 8px; max-height: 300px; margin-top: auto; }
+  #keypad[hidden] { display: none; }
+  #keypad button { padding: 0; font-size: 24px; color: #1e1b4b; background: #fff; box-shadow: 0 2px 6px rgba(30,27,75,.12); touch-action: manipulation; user-select: none; }
+  #keypad button.alt { color: #4338ca; background: #e0e7ff; }
+  #keypad button.done { font-size: 17px; color: #fff; background: #4f46e5; grid-column: span 2; }
+  #keypad [data-key="back"] { touch-action: none; }
+  .typing #box, .typing #count, .typing #copy { display: none; }</style>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Серійні коди">
+<meta name="theme-color" content="#4338ca">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  header { padding-top: calc(12px + env(safe-area-inset-top)); }
+  #drawer h2 { padding-top: calc(26px + env(safe-area-inset-top)); }
+  .page { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+</style>
+</head>
+<body>
+  <header>
+    <button id="menu" aria-label="Меню">☰</button>
+    <h1><i></i><span id="title">Генератор</span></h1>
+  </header>
+  <div id="shade"></div>
+  <aside id="drawer">
+    <h2>Серійні коди</h2>
+    <button data-page="main" class="active">⚙️ Генератор</button>
+    <button data-page="historyPage">🕘 Історія</button>
+    <button data-page="notesPage">📝 Нотатки</button>
+  </aside>
+  <section id="main" class="page">
+  <div>
+    <label for="prefix">Префікс</label>
+    <input id="prefix" placeholder="GL1" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  </div>
+  <div>
+    <label for="range">Номери та діапазони (через кому або з нового рядка)</label>
+    <textarea id="range" placeholder="1000, 799-830, 901" autocomplete="off" inputmode="none" spellcheck="false"></textarea>
+  </div>
+  <button id="make">Згенерувати</button>
+  <div id="error"></div>
+  <div id="keypad" hidden>
+    <button>1</button><button>2</button><button>3</button><button class="alt" data-key="back">⌫</button>
+    <button>4</button><button>5</button><button>6</button><button class="alt" data-key="-">-</button>
+    <button>7</button><button>8</button><button>9</button><button class="alt" data-key="&#10;">↵</button>
+    <button class="alt">,</button><button>0</button><button class="done" data-key="done">Готово</button>
+  </div>
+  <div id="box">
+    <table>
+      <thead><tr><th>№</th><th>Код</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div id="count">Кількість: 0</div>
+  <button id="copy" class="second" disabled>Копіювати всі коди</button>
+  </section>
+  <section id="historyPage" class="page" hidden>
+    <div id="history"></div>
+  </section>
+  <section id="notesPage" class="page" hidden>
+    <button id="addNote">+ Нова партія</button>
+    <div id="notes"></div>
+  </section>
+  <section id="notePage" class="page" hidden>
+    <div>
+      <label for="noteTitle">Назва партії</label>
+      <input id="noteTitle" autocomplete="off">
+    </div>
+    <label for="noteText">Серійники та нотатки</label>
+    <textarea id="noteText" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="noteBack" class="soft">← Назад</button>
+      <button id="noteDelete" class="danger">Видалити</button>
+      <button id="noteCopy" class="second">Копіювати</button>
+    </div>
+  </section>
+  <div id="toast"></div>
+
+<script>
+const MAX = 10000;
+const $ = id => document.getElementById(id);
+let codes = [];
+
+// "1000, 799-830, 901 по 905" -> коди в тому порядку, як вписано, без повторів.
+// Код: префікс, тире, номер з 4 знаків (GL1-0001)
+function generate(prefix, input) {
+  const tokens = input
+    .replace(/(\d)\s*(?:[-–—]|по(?![а-яіїєґ]))\s*(?=\d)/gi, '$1-')
+    .split(/[\s,;]+/)
+    .filter(t => t && !/^(з|від|до)$/i.test(t));
+  if (!tokens.length) return { error: 'Впишіть номери, наприклад: 1000, 799-830, 901' };
+  const clean = prefix.trim().replace(/[\s\-–—]+$/, '');
+  const head = clean ? clean + '-' : '';
+  const set = new Set();
+  let total = 0;
+  for (const token of tokens) {
+    const m = token.match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) return { error: 'Не розумію: «' + token + '»' };
+    let from = BigInt(m[1]), to = BigInt(m[2] || m[1]);
+    if (to < from) [from, to] = [to, from]; // «100-50» означає те саме, що «50-100»
+    if (to - from >= BigInt(MAX - total)) return { error: 'Забагато: не більше ' + MAX + ' кодів за раз' };
+    for (let n = from; n <= to; n++, total++) set.add(head + n.toString().padStart(4, '0'));
+  }
+  return { list: [...set], repeats: total - set.size };
+}
+let toastTimer;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('on'), 1500);
+}
+
+function copy(text, message) {
+  if (window.Android) Android.copy(text);
+  else navigator.clipboard.writeText(text);
+  toast(message);
+}
+
+function show() {
+  const result = generate($('prefix').value, $('range').value);
+  codes = result.list || [];
+  $('error').textContent = result.error || '';
+  const rows = document.createDocumentFragment();
+  codes.forEach((code, i) => {
+    const tr = document.createElement('tr');
+    tr.insertCell().textContent = i + 1;
+    tr.insertCell().textContent = code;
+    tr.onclick = () => copy(code, 'Скопійовано: ' + code);
+    rows.appendChild(tr);
+  });
+  $('rows').replaceChildren(rows);
+  $('box').scrollTop = 0;
+  $('count').textContent = 'Кількість: ' + codes.length + (result.repeats ? ' (повторів прибрано: ' + result.repeats + ')' : '');
+  $('copy').disabled = !codes.length;
+}
+
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem('history')) || []; }
+  catch (e) { return []; }
+}
+
+// останні 25 генерацій, найновіша зверху; та сама генерація не дублюється
+function remember(prefix, range, count) {
+  const list = loadHistory().filter(h => h.prefix !== prefix || h.range !== range);
+  list.unshift({ prefix, range, count, time: Date.now() });
+  localStorage.setItem('history', JSON.stringify(list.slice(0, 25)));
+}
+
+const TITLES = { main: 'Генератор', historyPage: 'Історія', notesPage: 'Нотатки', notePage: 'Нотатки' };
+
+function openPage(name) {
+  if (document.activeElement) document.activeElement.blur();
+  keypad(false);
+  for (const id in TITLES) $(id).hidden = id !== name;
+  $('title').textContent = TITLES[name];
+  const current = name === 'notePage' ? 'notesPage' : name;
+  for (const b of $('drawer').querySelectorAll('button')) b.classList.toggle('active', b.dataset.page === current);
+  document.body.classList.remove('open');
+  if (name === 'historyPage') showHistory();
+  if (name === 'notesPage') showNotes();
+}
+
+// нотатки: кожна партія — окремий запис, зберігається під час введення
+let noteId = null;
+
+function loadNotes() {
+  try { return JSON.parse(localStorage.getItem('notes')) || []; }
+  catch (e) { return []; }
+}
+
+const saveNotes = list => localStorage.setItem('notes', JSON.stringify(list));
+
+function saveNote() {
+  const list = loadNotes().filter(n => n.id !== noteId);
+  const title = $('noteTitle').value, text = $('noteText').value;
+  // порожню партію не зберігаємо
+  if (title.trim() || text.trim()) list.unshift({ id: noteId, title, text, time: Date.now() });
+  saveNotes(list);
+}
+
+function disarmDelete() {
+  $('noteDelete').textContent = 'Видалити';
+  delete $('noteDelete').dataset.armed;
+}
+
+function editNote(note) {
+  noteId = note.id;
+  $('noteTitle').value = note.title;
+  $('noteText').value = note.text;
+  disarmDelete();
+  openPage('notePage');
+}
+
+function showNotes() {
+  const items = loadNotes().map(n => {
+    const item = document.createElement('div');
+    item.className = 'item';
+    const add = (tag, text) => item.appendChild(document.createElement(tag)).textContent = text;
+    add('b', n.title.trim() || 'Без назви');
+    add('div', n.text.trim().replace(/\n/g, ', ') || '—');
+    add('small', new Date(n.time).toLocaleString('uk-UA'));
+    item.onclick = () => editNote(n);
+    return item;
+  });
+  if (!items.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'Нотаток ще немає';
+    items.push(empty);
+  }
+  $('notes').replaceChildren(...items);
+}
+
+function openDrawer() {
+  document.activeElement.blur();
+  keypad(false);
+  document.body.classList.add('open');
+}
+$('menu').onclick = openDrawer;
+
+// свайп зліва направо відкриває шторку, справа наліво — закриває.
+// Починати можна будь-де, крім полів і клавіатури (край екрана зайнятий жестом «Назад»)
+let swipe = null;
+document.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  swipe = e.touches.length === 1 && !e.target.closest('input, textarea, #keypad') ? { x: t.clientX, y: t.clientY } : null;
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!swipe) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+  if (dx > 0) openDrawer();
+  else document.body.classList.remove('open');
+}, { passive: true });$('shade').onclick = () => document.body.classList.remove('open');
+for (const b of $('drawer').querySelectorAll('button')) b.onclick = () => openPage(b.dataset.page);
+$('addNote').onclick = () => editNote({ id: Date.now(), title: '', text: '' });
+$('noteTitle').oninput = $('noteText').oninput = () => { disarmDelete(); saveNote(); };
+$('noteBack').onclick = () => openPage('notesPage');
+$('noteCopy').onclick = () => copy($('noteText').value, 'Скопійовано');
+// видалення — з другого натискання, щоб не стерти партію випадково
+$('noteDelete').onclick = () => {
+  const button = $('noteDelete');
+  if (!button.dataset.armed) {
+    button.dataset.armed = '1';
+    button.textContent = 'Точно?';
+    return;
+  }
+  saveNotes(loadNotes().filter(n => n.id !== noteId));
+  openPage('notesPage');
+};
+function showHistory() {
+  const items = loadHistory().map(h => {
+    const item = document.createElement('div');
+    item.className = 'item';
+    const add = (tag, text) => item.appendChild(document.createElement(tag)).textContent = text;
+    add('b', (h.prefix || 'без префікса') + ' — кількість: ' + h.count);
+    add('div', h.range.replace(/\n/g, ', '));
+    add('small', new Date(h.time).toLocaleString('uk-UA') + ' · натисніть, щоб відкрити');
+    item.onclick = () => {
+      $('prefix').value = h.prefix;
+      $('prefix').oninput();
+      $('range').value = h.range;
+      openPage('main');
+      show();
+    };
+    return item;
+  });
+  if (!items.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'Історія порожня';
+    items.push(empty);
+  }
+  $('history').replaceChildren(...items);
+}
+
+// власна клавіатура: цифри, тире й новий рядок поруч (системна не відкривається)
+function keypad(on) {
+  $('keypad').hidden = !on;
+  $('main').classList.toggle('typing', on);
+}
+
+function press(key) {
+  const field = $('range');
+  let start = field.selectionStart;
+  const end = field.selectionEnd;
+  if (key === 'done') { keypad(false); return field.blur(); }
+  if (key === 'back') {
+    if (start === end && start > 0) start--;
+    field.setRangeText('', start, end, 'end');
+  } else {
+    field.setRangeText(key, start, end, 'end');
+  }
+  // прокручуємо поле до курсора, коли дописуємо в кінець
+  if (field.selectionEnd === field.value.length) field.scrollTop = field.scrollHeight;
+}
+
+$('range').onfocus = () => keypad(true);
+$('range').onclick = () => keypad(true);
+$('range').onblur = () => keypad(false);
+$('keypad').onpointerdown = e => e.preventDefault(); // курсор лишається в полі
+for (const button of $('keypad').querySelectorAll('button')) {
+  if (button.dataset.key !== 'back') button.onclick = () => press(button.dataset.key || button.textContent);
+}
+
+// «стерти» працює й затиснутою: спершу один знак, потім стирає без упину
+let eraseTimer;
+const stopErase = () => clearTimeout(eraseTimer);
+const erase = delay => {
+  press('back');
+  eraseTimer = setTimeout(erase, delay, 60);
+};
+const eraser = $('keypad').querySelector('[data-key="back"]');
+eraser.onpointerdown = () => { stopErase(); erase(400); };
+eraser.onpointerup = eraser.onpointercancel = eraser.onpointerleave = stopErase;
+eraser.oncontextmenu = e => e.preventDefault();
+window.addEventListener('blur', stopErase);
+$('make').onclick = () => {
+  keypad(false);
+  document.activeElement.blur();
+  show();
+  if (codes.length) remember($('prefix').value, $('range').value, codes.length);
+};
+$('copy').onclick = () => copy(codes.join('\n'), 'Скопійовано кодів: ' + codes.length);
+$('prefix').value = localStorage.getItem('prefix') || '';
+// префікс запам'ятовується одразу під час введення; номери — ні, вони є в історії
+$('prefix').oninput = () => localStorage.setItem('prefix', $('prefix').value);
+localStorage.removeItem('range');
+
+// викликається, коли в застосунок повертаються: згенероване прибираємо
+function newVisit() {
+  if (!codes.length) return;
+  codes = [];
+  $('range').value = '';
+  $('rows').replaceChildren();
+  $('count').textContent = 'Кількість: 0';
+  $('copy').disabled = true;
+}
+
+// системна кнопка «Назад»: false означає, що повертатися нікуди й застосунок можна закрити
+function goBack() {
+  if (document.body.classList.contains('open')) document.body.classList.remove('open');
+  else if (!$('keypad').hidden) press('done');
+  else if (!$('notePage').hidden) openPage('notesPage');
+  else if ($('main').hidden) openPage('main');
+  else return false;
+  return true;
+}
+</script>
+<script>
+// same behaviour as onRestart in the Android app
+document.addEventListener('visibilitychange', () => { if (!document.hidden) newVisit(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
