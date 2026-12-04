@@ -131,6 +131,7 @@
     </div>
     <label for="noteText">Серійники та нотатки</label>
     <textarea id="noteText" spellcheck="false"></textarea>
+    <button id="noteSend">⚙️ Вставити в генератор</button>
     <div class="row">
       <button id="noteBack" class="soft">← Назад</button>
       <button id="noteDelete" class="danger">Видалити</button>
@@ -302,6 +303,15 @@ for (const b of $('drawer').querySelectorAll('button')) b.onclick = () => openPa
 $('addNote').onclick = () => editNote({ id: Date.now(), title: '', text: '' });
 $('noteTitle').oninput = $('noteText').oninput = () => { disarmDelete(); saveNote(); };
 $('noteBack').onclick = () => openPage('notesPage');
+// текст партії (без назви) — одразу в поле номерів генератора
+$('noteSend').onclick = () => {
+  const text = $('noteText').value.trim();
+  if (!text) return toast('Партія порожня');
+  newVisit();
+  $('error').textContent = '';
+  $('range').value = text;
+  openPage('main');
+};
 $('noteCopy').onclick = () => copy($('noteText').value, 'Скопійовано');
 // видалення — з другого натискання, щоб не стерти партію випадково
 $('noteDelete').onclick = () => {
